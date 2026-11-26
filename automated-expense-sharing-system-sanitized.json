@@ -1,0 +1,349 @@
+{
+  "name": "Automated Expense Sharing System",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Automated Expense Sharing System",
+        "formDescription": "Add your shared expenses here. The system will automatically calculate individual contributions, shared balances and outstanding payments.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Expense Description"
+            },
+            {
+              "fieldLabel": "Amount",
+              "fieldType": "number"
+            },
+            {
+              "fieldLabel": "Paid By",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Arshia"
+                  },
+                  {
+                    "option": "Seema"
+                  },
+                  {
+                    "option": "Yash"
+                  }
+                ]
+              }
+            },
+            {
+              "fieldLabel": "Expense Date",
+              "fieldType": "date"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        0,
+        0
+      ],
+      "id": "d999307d-8fd8-427c-9810-cd11b17a7221",
+      "name": "On form submission"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Your Expense Sharing Database"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "RESELECT_YOUR_SHEET_AFTER_IMPORT",
+          "mode": "list",
+          "cachedResultName": "Select your sheet"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Expense ID": "={{ 'EXP-' + $now.toMillis() }}",
+            "Expense Description": "={{ $json[\"Expense Description\"] }}",
+            "Amount": "={{ $json[\"Amount\"] }}",
+            "Paid By": "={{ $json[\"Paid By\"] }}",
+            "Expense Date": "={{ $json[\"Expense Date\"] }}",
+            "Submitted At": "={{ $json[\"submittedAt\"] }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Expense ID",
+              "displayName": "Expense ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Expense Description",
+              "displayName": "Expense Description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Amount",
+              "displayName": "Amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Paid By",
+              "displayName": "Paid By",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Expense Date",
+              "displayName": "Expense Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Submitted At",
+              "displayName": "Submitted At",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        160,
+        0
+      ],
+      "id": "ab21a7ea-1481-4177-a469-a4456555036a",
+      "name": "Append row in sheet"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Your Expense Sharing Database"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "RESELECT_YOUR_SHEET_AFTER_IMPORT",
+          "mode": "list",
+          "cachedResultName": "Select your sheet"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        384,
+        0
+      ],
+      "id": "9199c078-3098-4d3f-a153-ba1ba1d4e663",
+      "name": "Get row(s) in sheet"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst expenses = $input.all();\n\nconst users = [\n  { id: \"U001\", name: \"Arshia\" },\n  { id: \"U002\", name: \"Seema\" },\n  { id: \"U003\", name: \"Yash\" }\n];\n\nconst paid = {};\nusers.forEach(user => {\n  paid[user.name] = 0;\n});\n\nlet totalPaise = 0;\n\nfor (const item of expenses) {\n  const data = item.json;\n\n  // Skip incomplete rows\n  const description = String(\n    data[\"Expense Description\"] ?? \"\"\n  ).trim();\n\n  const payer = String(\n    data[\"Paid By\"] ?? \"\"\n  ).trim();\n\n  const rawAmount = data[\"Amount\"];\n\n  if (!description || !payer || rawAmount === undefined || rawAmount === null || rawAmount === \"\") {\n    continue;\n  }\n\n  const amount = Number(\n    String(rawAmount).replace(/[₹,\\s]/g, \"\")\n  );\n\n  if (!Number.isFinite(amount) || amount <= 0) {\n    throw new Error(\"Invalid amount: \" + rawAmount);\n  }\n\n  // Match names without case sensitivity\n  const user = users.find(\n    u => u.name.toLowerCase() === payer.toLowerCase()\n  );\n\n  if (!user) {\n    throw new Error(\"Unknown payer: \" + payer);\n  }\n\n  const paise = Math.round(amount * 100);\n\n  paid[user.name] += paise;\n  totalPaise += paise;\n}\n\n// Equal distribution\nconst baseShare = Math.floor(totalPaise / users.length);\nconst remainder = totalPaise % users.length;\n\nreturn users.map((user, index) => {\n  const equalShare = baseShare +\n    (index < remainder ? 1 : 0);\n\n  const netBalance = paid[user.name] - equalShare;\n\n  let status = \"Settled\";\n\n  if (netBalance > 0) status = \"Receive\";\n  if (netBalance < 0) status = \"Owe\";\n\n  return {\n    json: {\n      \"User ID\": user.id,\n      \"Name\": user.name,\n      \"Total Paid\": paid[user.name] / 100,\n      \"Equal Share\": equalShare / 100,\n      \"Net Balance\": netBalance / 100,\n      \"Status\": status\n    }\n  };\n});\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        608,
+        0
+      ],
+      "id": "6ecb18d4-77dd-4359-a8e1-4743ce82efd9",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Your Expense Sharing Database"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "RESELECT_YOUR_SHEET_AFTER_IMPORT",
+          "mode": "list",
+          "cachedResultName": "Select your sheet"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "User id": "={{ $json[\"User ID\"] }}",
+            "Name": "={{ $json[\"Name\"] }}",
+            "Total Paid": "={{ $json[\"Total Paid\"] }}",
+            "Status": "={{ $json[\"Status\"] }}",
+            "Net Balance": "={{ $json[\"Net Balance\"] }}",
+            "Equal Share": "={{ $json[\"Equal Share\"] }}"
+          },
+          "matchingColumns": [
+            "User id"
+          ],
+          "schema": [
+            {
+              "id": "User id",
+              "displayName": "User id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Total Paid",
+              "displayName": "Total Paid",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Equal Share",
+              "displayName": "Equal Share",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Net Balance",
+              "displayName": "Net Balance",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        832,
+        0
+      ],
+      "id": "326eca20-6220-44cc-aca2-52ccb133afe3",
+      "name": "Append or update row in sheet"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": [],
+  "tags": []
+}
