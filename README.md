@@ -92,7 +92,6 @@ Built an automated expense-sharing workflow that reduces manual calculations, ma
 
 ## Author
 
-**Arshia Sareen**
+**Arshiya Sareen**
 
-Computer Science & Engineering Graduate | NIT Jalandhar
 
